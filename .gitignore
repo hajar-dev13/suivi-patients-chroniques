@@ -27,4 +27,11 @@ yarn-error.log*
 !.env.example
 
 # Production
-/dist
+# React
+/frontend/node_modules/
+
+# Laravel
+/Backend/vendor/
+/Backend/.env
+/Backend/.env.*
+!/Backend/.env.example
