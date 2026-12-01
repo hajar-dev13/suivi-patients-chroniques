@@ -13,11 +13,13 @@ class PatientService
     /**
      * Rechercher + filtrer par sexe + paginer.
      */
+    
     public function rechercher(?string $terme, ?string $sexe, int $parPage = 4): LengthAwarePaginator
     {
         $parPage = min(max($parPage, 1), 100);
 
         return Patient::with(['user', 'mesures'])
+            ->whereHas('user', fn ($u) => $u->where('role', 'PATIENT'))
             ->when($terme, function ($query, $terme) {
                 $like = '%' . $terme . '%';
                 $query->whereHas('user', function ($u) use ($like) {

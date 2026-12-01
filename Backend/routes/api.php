@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsultationController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ExportController;
 use App\Http\Controllers\Api\MesureController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\RappelController;
 use App\Http\Controllers\Api\TraitementController;
+use App\Http\Controllers\Api\UtilisateurController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/ping', function () {
@@ -21,7 +24,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
 
-    // Notifications : tout utilisateur connecté (chacun ne voit que les siennes)
+    // Tout utilisateur connecté
+    Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::post('/notifications/{notification}/lue', [NotificationController::class, 'marquerLue']);
 
@@ -49,5 +53,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('consultations', ConsultationController::class)->only(['update', 'destroy']);
         Route::post('/consultations/{consultation}/confirmer', [ConsultationController::class, 'confirmer']);
         Route::post('/consultations/{consultation}/terminer', [ConsultationController::class, 'terminer']);
+    });
+
+    // Médecin et administrateur : exports
+    Route::middleware('role:MEDECIN,ADMIN')->group(function () {
+        Route::get('/export/{type}', [ExportController::class, 'telecharger'])
+            ->whereIn('type', ['patients', 'mesures', 'statistiques']);
+    });
+
+    // Administrateur seulement : utilisateurs et rôles
+    Route::middleware('role:ADMIN')->group(function () {
+        Route::apiResource('utilisateurs', UtilisateurController::class);
     });
 });
