@@ -1,31 +1,47 @@
+// src/components/Login.js
 import React, { useState } from 'react';
+import { useNavigate, Navigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { getErreur } from '../api';
 
-const Login = ({ onLogin, erreur }) => {
-  const [email, setEmail] = useState('');
-  const [motDePasse, setMotDePasse] = useState('');
+function Login() {
+  const { user, login } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [erreur, setErreur] = useState('');
 
-  const handleSubmit = (e) => {
+  if (user) return <Navigate to="/" replace />;
+
+  const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleSubmit = e => {
     e.preventDefault();
-    onLogin(email, motDePasse);
+    login(form.email, form.password)
+      .then(() => navigate('/'))
+      .catch(err => setErreur(getErreur(err)));
   };
 
   return (
-    <div className="login">
-      <form className="formulaire" onSubmit={handleSubmit}>
+    <div className="login-page">
+      <header className="app-header">
+        <h1>Suivi des Patients</h1>
+        <p>Mesures, traitements et consultations au même endroit</p>
+      </header>
+      <form className="formulaire login" onSubmit={handleSubmit}>
         <h2>Connexion</h2>
+        {erreur && <div className="error-message">{erreur}</div>}
         <div className="form-group">
           <label>Email :</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input name="email" type="email" value={form.email} onChange={handleChange} required />
         </div>
         <div className="form-group">
           <label>Mot de passe :</label>
-          <input type="password" value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} required />
+          <input name="password" type="password" value={form.password} onChange={handleChange} required />
         </div>
-        {erreur && <div className="error-message">{erreur}</div>}
         <button type="submit" className="btn btn-primary">Se connecter</button>
       </form>
     </div>
   );
-};
+}
 
 export default Login;

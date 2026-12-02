@@ -1,111 +1,76 @@
-import React, { useState } from 'react';
-import GestionPatientsService from './services/GestionPatientsService';
+// src/App.js
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Layout from './components/Layout';
 import Login from './components/Login';
-import Statistiques from './components/Statistiques';
-import ListePatients from './components/ListePatients';
-import FormulairePatient from './components/FormulairePatient';
-import ListeMesures from './components/ListeMesures';
-import ListeTraitements from './components/ListeTraitements';
-import ListeConsultations from './components/ListeConsultations';
-import Notifications from './components/Notifications';
-import GestionUtilisateurs from './components/GestionUtilisateurs';
-import './App.css';
+import Dashboard from './components/Dashboard';
+import PatientList from './components/PatientList';
+import PatientForm from './components/PatientForm';
+import PatientEdit from './components/PatientEdit';
+import MesureList from './components/MesureList';
+import MesureForm from './components/MesureForm';
+import MesureEdit from './components/MesureEdit';
+import TraitementList from './components/TraitementList';
+import TraitementForm from './components/TraitementForm';
+import TraitementEdit from './components/TraitementEdit';
+import ConsultationList from './components/ConsultationList';
+import ConsultationForm from './components/ConsultationForm';
+import ConsultationEdit from './components/ConsultationEdit';
+import NotificationList from './components/NotificationList';
+import UtilisateurList from './components/UtilisateurList';
+import UtilisateurForm from './components/UtilisateurForm';
+import UtilisateurEdit from './components/UtilisateurEdit';
 
-const MENUS = {
-  PATIENT: [['dashboard', 'Tableau de bord'], ['mesures', 'Mes mesures'], ['traitements', 'Mes traitements'],
-    ['consultations', 'Consultations'], ['notifications', 'Notifications']],
-  MEDECIN: [['dashboard', 'Tableau de bord'], ['patients', 'Patients'], ['traitements', 'Traitements'],
-    ['consultations', 'Consultations'], ['notifications', 'Notifications']],
-  ADMIN: [['dashboard', 'Statistiques'], ['utilisateurs', 'Utilisateurs et rôles']]
-};
+// Route accessible seulement si connecté (et avec le bon rôle)
+function Protegee({ roles, children }) {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
+  return children;
+}
+
+const P = 'PATIENT', M = 'MEDECIN', A = 'ADMIN';
+const route = (path, roles, element) => (
+  <Route path={path} element={<Protegee roles={roles}>{element}</Protegee>} />
+);
 
 function App() {
-  const [gestion] = useState(() => new GestionPatientsService());
-  const [utilisateur, setUtilisateur] = useState(null);
-  const [erreur, setErreur] = useState('');
-  const [onglet, setOnglet] = useState('dashboard');
-  const [patientEdit, setPatientEdit] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [idPatientMesures, setIdPatientMesures] = useState(null);
-  const [, setTick] = useState(0);
-  const rafraichir = () => setTick(t => t + 1);
-
-  // Authentification
-  const seConnecter = (email, motDePasse) => {
-    const u = gestion.authentifier(email, motDePasse);
-    if (u) { setUtilisateur(u); setErreur(''); setOnglet('dashboard'); }
-    else setErreur('Email ou mot de passe incorrect.');
-  };
-  const seDeconnecter = () => { utilisateur.seDeconnecter(); setUtilisateur(null); setIdPatientMesures(null); };
-
-  // CRUD patients
-  const ajouterPatient = (d) => { gestion.ajouterPatient(d); setShowForm(false); rafraichir(); };
-  const modifierPatient = (id, d) => { gestion.modifierPatient(id, d); setPatientEdit(null); setShowForm(false); rafraichir(); };
-  const supprimerPatient = (id) => {
-    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce patient ?')) { gestion.supprimerPatient(id); rafraichir(); }
-  };
-  const editerPatient = (p) => { setPatientEdit(p); setShowForm(true); };
-  const annulerEdition = () => { setPatientEdit(null); setShowForm(false); };
-  const voirMesures = (id) => { setIdPatientMesures(id); setOnglet('mesures'); };
-
-  if (!utilisateur) {
-    return (
-      <div className="app">
-        <header className="app-header">
-          <h1>Suivi des Patients</h1>
-          <p>Mesures, traitements et consultations au même endroit</p>
-        </header>
-        <Login onLogin={seConnecter} erreur={erreur} />
-      </div>
-    );
-  }
-
-  const nonLues = gestion.getNombreNonLues(utilisateur.idUtilisateur);
-  const idMesures = utilisateur.role === 'PATIENT' ? utilisateur.idUtilisateur : idPatientMesures;
-
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Suivi des Patients</h1>
-        <p>{utilisateur.getNomComplet()} — {utilisateur.role.toLowerCase()}</p>
-        <button className="btn btn-secondary" onClick={seDeconnecter}>Se déconnecter</button>
-      </header>
+    <AuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<Protegee><Layout /></Protegee>}>
+            <Route index element={<Dashboard />} />
 
-      <nav className="menu">
-        {MENUS[utilisateur.role].map(([cle, libelle]) => (
-          <button key={cle} className={`onglet ${onglet === cle ? 'actif' : ''}`}
-            onClick={() => { setOnglet(cle); if (cle !== 'mesures') setIdPatientMesures(null); }}>
-            {libelle}{cle === 'notifications' && nonLues > 0 && <span className="pastille">{nonLues}</span>}
-          </button>
-        ))}
-      </nav>
+            {route('patients', [M], <PatientList />)}
+            {route('patients/ajouter', [M], <PatientForm />)}
+            {route('patients/modifier/:id', [M], <PatientEdit />)}
+            {route('patients/:id/mesures', [M], <MesureList />)}
 
-      <div className="app-container">
-        {onglet === 'dashboard' && <Statistiques gestion={gestion} utilisateur={utilisateur} />}
+            {route('mesures', [P], <MesureList />)}
+            {route('mesures/ajouter', [P], <MesureForm />)}
+            {route('mesures/modifier/:id', [P], <MesureEdit />)}
 
-        {onglet === 'patients' && (
-          <>
-            {!showForm && <button className="btn btn-primary btn-ajouter" onClick={() => setShowForm(true)}>Ajouter un patient</button>}
-            {showForm && <FormulairePatient patient={patientEdit} onAjouter={ajouterPatient} onModifier={modifierPatient} onAnnuler={annulerEdition} />}
-            <ListePatients gestion={gestion} onEditer={editerPatient} onSupprimer={supprimerPatient} onVoirMesures={voirMesures} />
-          </>
-        )}
+            {route('traitements', [P, M], <TraitementList />)}
+            {route('traitements/ajouter', [M], <TraitementForm />)}
+            {route('traitements/modifier/:id', [M], <TraitementEdit />)}
 
-        {onglet === 'mesures' && idMesures && (
-          <>
-            {utilisateur.role === 'MEDECIN' && (
-              <button className="btn btn-secondary" onClick={() => { setIdPatientMesures(null); setOnglet('patients'); }}>← Retour aux patients</button>
-            )}
-            <ListeMesures gestion={gestion} idPatient={idMesures} peutSaisir={utilisateur.role === 'PATIENT'} rafraichir={rafraichir} />
-          </>
-        )}
+            {route('consultations', [P, M], <ConsultationList />)}
+            {route('consultations/ajouter', [P, M], <ConsultationForm />)}
+            {route('consultations/modifier/:id', [M], <ConsultationEdit />)}
 
-        {onglet === 'traitements' && <ListeTraitements gestion={gestion} utilisateur={utilisateur} rafraichir={rafraichir} />}
-        {onglet === 'consultations' && <ListeConsultations gestion={gestion} utilisateur={utilisateur} rafraichir={rafraichir} />}
-        {onglet === 'notifications' && <Notifications gestion={gestion} utilisateur={utilisateur} rafraichir={rafraichir} />}
-        {onglet === 'utilisateurs' && <GestionUtilisateurs gestion={gestion} utilisateur={utilisateur} rafraichir={rafraichir} />}
-      </div>
-    </div>
+            {route('notifications', [P, M, A], <NotificationList />)}
+
+            {route('utilisateurs', [A], <UtilisateurList />)}
+            {route('utilisateurs/ajouter', [A], <UtilisateurForm />)}
+            {route('utilisateurs/modifier/:id', [A], <UtilisateurEdit />)}
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Router>
+    </AuthProvider>
   );
 }
 
