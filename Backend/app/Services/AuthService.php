@@ -23,8 +23,8 @@ class AuthService
             ]);
         }
 
-        return [
-            'token' => $user->createToken('api')->plainTextToken,
+               return [
+            'token' => $user->createToken('api', ['*'], now()->addHours(8))->plainTextToken,
             'user' => $user,
         ];
     }
