@@ -18,7 +18,7 @@ function ConsultationList() {
     api.get('/consultations').then(res => setConsultations(res.data)).catch(e => setErreur(getErreur(e)));
   }, [version]);
 
-  // action = confirmer | terminer | annuler (Laravel notifie ensuite le patient)
+  // action = terminer | annuler
   const action = (id, nom) => {
     api.post(`/consultations/${id}/${nom}`).then(() => setVersion(v => v + 1)).catch(e => setErreur(getErreur(e)));
   };
@@ -48,13 +48,16 @@ function ConsultationList() {
                 {!estMedecin && c.medecin && <div className="detail"><span className="label">Médecin :</span><span className="valeur">Dr {c.medecin.nom}</span></div>}
                 <div className="detail"><span className="label">Date :</span><span className="valeur">{c.date_heure ? formatDate(c.date_heure) : 'À fixer'}</span></div>
                 <div className="detail"><span className="label">Motif :</span><span className="valeur">{c.motif}</span></div>
+                {c.type === 'Téléconsultation' && c.lien_visio && (
+                  <div className="detail">
+                    <span className="label">Lien du meet :</span>
+                    <span className="valeur" style={{ wordBreak: 'break-all', userSelect: 'all' }}>{c.lien_visio}</span>
+                  </div>
+                )}
                 {c.compte_rendu && <div className="detail"><span className="label">Compte rendu :</span><span className="valeur">{c.compte_rendu}</span></div>}
               </div>
               <div className="carte-actions">
-                {c.lien_visio && c.statut === 'Confirmée' && (
-                  <a className="btn btn-success" href={c.lien_visio} target="_blank" rel="noreferrer">Rejoindre la visio</a>
-                )}
-                {estMedecin && c.statut === 'Demandée' && <button className="btn btn-success" onClick={() => action(c.id, 'confirmer')}>Confirmer</button>}
+                {estMedecin && c.statut === 'Demandée' && <Link className="btn btn-success" to={`/consultations/modifier/${c.id}`}>Fixer la date et confirmer</Link>}
                 {estMedecin && c.statut === 'Confirmée' && <button className="btn btn-primary" onClick={() => action(c.id, 'terminer')}>Terminer</button>}
                 {estMedecin && <Link className="btn btn-secondary" to={`/consultations/modifier/${c.id}`}>Modifier</Link>}
                 {['Demandée', 'Confirmée'].includes(c.statut) && <button className="btn btn-warning" onClick={() => action(c.id, 'annuler')}>Annuler</button>}
