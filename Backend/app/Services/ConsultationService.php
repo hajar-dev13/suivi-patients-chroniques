@@ -4,26 +4,26 @@ namespace App\Services;
 
 use App\Models\Consultation;
 use App\Models\Medecin;
+use App\Models\Patient;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ConsultationService
 {
-    private const LIEN_VISIO = 'https://meet.suivi-patients.ma/room-';
-
     public function __construct(private NotificationService $notifications)
     {
     }
 
-    /**
-     * Patient : ses consultations. Médecin : toutes les consultations.
-     */
     public function lister(User $user): Collection
     {
         return Consultation::with(['patient.user', 'medecin.user'])
-            ->when($user->estPatient(), fn ($query) => $query->where('patient_id', $user->id))
+            ->when($user->estPatient(), fn ($q) => $q->where('patient_id', $user->id))
+            ->when($user->estMedecin(), fn ($q) => $q->whereHas(
+                'patient', fn ($p) => $p->where('medecin_id', $user->id)
+            ))
             ->orderByDesc('id')
             ->get();
     }
@@ -33,9 +33,6 @@ class ConsultationService
         return $consultation->load(['patient.user', 'medecin.user']);
     }
 
-    /**
-     * Un patient fait une demande ; un médecin planifie une consultation.
-     */
     public function creer(User $acteur, array $donnees): Consultation
     {
         return $acteur->estMedecin()
@@ -43,36 +40,33 @@ class ConsultationService
             : $this->demander($acteur, $donnees);
     }
 
-    /**
-     * Demande du patient : statut « Demandée », sans médecin ni date pour l'instant.
-     */
     private function demander(User $patient, array $donnees): Consultation
     {
         return DB::transaction(function () use ($patient, $donnees) {
+            $medecinId = Patient::where('user_id', $patient->id)->value('medecin_id');
+
             $consultation = Consultation::create([
                 'patient_id' => $patient->id,
+                'medecin_id' => $medecinId,
                 'type' => $donnees['type'],
                 'motif' => $donnees['motif'],
                 'statut' => 'Demandée',
             ]);
-            $this->majLienVisio($consultation);
 
-            $this->notifications->envoyerAuxMedecins(
-                "Demande de consultation de {$patient->prenom} {$patient->nom} : {$consultation->motif}",
-                'CONSULTATION'
-            );
+            if ($medecinId !== null) {
+                $this->notifications->envoyer($medecinId, "Nouvelle demande de consultation de {$patient->prenom} {$patient->nom}.", 'CONSULTATION');
+            }
 
             return $this->detail($consultation);
         });
     }
 
-    /**
-     * Planification par le médecin : statut « Confirmée » d'emblée, le patient est notifié.
-     */
     private function planifier(User $medecin, array $donnees): Consultation
     {
+        $this->refuserDatePassee($donnees['date_heure']);
+
         return DB::transaction(function () use ($medecin, $donnees) {
-            $this->assurerFicheMedecin($medecin);
+            Medecin::firstOrCreate(['user_id' => $medecin->id], ['specialite' => 'Généraliste']);
 
             $consultation = Consultation::create([
                 'patient_id' => $donnees['patient_id'],
@@ -80,9 +74,9 @@ class ConsultationService
                 'date_heure' => $donnees['date_heure'],
                 'type' => $donnees['type'],
                 'motif' => $donnees['motif'],
+                'lien_visio' => $donnees['type'] === 'Téléconsultation' ? ($donnees['lien_visio'] ?? null) : null,
                 'statut' => 'Confirmée',
             ]);
-            $this->majLienVisio($consultation);
 
             $this->notifications->envoyer(
                 $consultation->patient_id,
@@ -94,23 +88,27 @@ class ConsultationService
         });
     }
 
-    /**
-     * Modifier : date, type, motif, compte rendu. Le patient est prévenu si la date change.
-     */
     public function modifier(Consultation $consultation, array $donnees): Consultation
     {
-        $ancienneDate = $consultation->date_heure?->format('Y-m-d H:i:s');
+        $ancienneDate = $consultation->date_heure?->format('Y-m-d H:i');
+
+        if (!empty($donnees['date_heure'])
+            && Carbon::parse($donnees['date_heure'])->format('Y-m-d H:i') !== $ancienneDate) {
+            $this->refuserDatePassee($donnees['date_heure']);
+        }
+
+        $lien = array_key_exists('lien_visio', $donnees) ? $donnees['lien_visio'] : $consultation->lien_visio;
 
         $consultation->update([
             'date_heure' => array_key_exists('date_heure', $donnees) ? $donnees['date_heure'] : $consultation->date_heure,
             'type' => $donnees['type'],
             'motif' => $donnees['motif'],
+            'lien_visio' => $donnees['type'] === 'Téléconsultation' ? $lien : null,
             'compte_rendu' => array_key_exists('compte_rendu', $donnees) ? $donnees['compte_rendu'] : $consultation->compte_rendu,
         ]);
-        $this->majLienVisio($consultation);
 
-        $nouvelleDate = $consultation->date_heure?->format('Y-m-d H:i:s');
-        if ($nouvelleDate !== null && $nouvelleDate !== $ancienneDate) {
+        $nouvelleDate = $consultation->date_heure?->format('Y-m-d H:i');
+        if ($consultation->statut === 'Confirmée' && $nouvelleDate !== null && $nouvelleDate !== $ancienneDate) {
             $this->notifications->envoyer(
                 $consultation->patient_id,
                 'La date de votre consultation est maintenant le ' . $consultation->date_heure->format('d/m/Y à H:i'),
@@ -123,10 +121,13 @@ class ConsultationService
 
     public function confirmer(Consultation $consultation, User $acteur, ?string $dateHeure = null): Consultation
     {
-        return $this->transition(
-            $consultation, $acteur, ['Demandée'], 'Confirmée',
-            $dateHeure ? ['date_heure' => $dateHeure] : []
-        );
+        $date = $dateHeure ?: $consultation->date_heure;
+        if (!$date) {
+            $this->refuser('date_heure', 'Fixez la date avant de confirmer.');
+        }
+        $this->refuserDatePassee($date);
+
+        return $this->transition($consultation, $acteur, ['Demandée'], 'Confirmée', $dateHeure ? ['date_heure' => $dateHeure] : []);
     }
 
     public function terminer(Consultation $consultation, User $acteur): Consultation
@@ -144,67 +145,34 @@ class ConsultationService
         $consultation->delete();
     }
 
-    /**
-     * Changement de statut : vérifie que la transition est permise,
-     * assigne le médecin si besoin, puis envoie la notification
-     * (<<include>> « Envoyer une notification »).
-     */
-    private function transition(Consultation $consultation, User $acteur, array $statutsAutorises, string $nouveauStatut, array $extra = []): Consultation
+    private function transition(Consultation $consultation, User $acteur, array $autorises, string $statut, array $extra = []): Consultation
     {
-        if (!in_array($consultation->statut, $statutsAutorises, true)) {
-            throw ValidationException::withMessages([
-                'statut' => ["Action impossible : la consultation est actuellement « {$consultation->statut} »."],
-            ]);
+        if (!in_array($consultation->statut, $autorises, true)) {
+            $this->refuser('statut', "Action impossible : la consultation est actuellement « {$consultation->statut} ».");
         }
 
-        return DB::transaction(function () use ($consultation, $acteur, $nouveauStatut, $extra) {
-            $attributs = ['statut' => $nouveauStatut] + $extra;
+        return DB::transaction(function () use ($consultation, $acteur, $statut, $extra) {
+            $consultation->update(['statut' => $statut] + $extra);
 
-            // Le premier médecin qui s'en occupe devient le médecin responsable
-            if ($acteur->estMedecin() && $consultation->medecin_id === null) {
-                $this->assurerFicheMedecin($acteur);
-                $attributs['medecin_id'] = $acteur->id;
+            if ($acteur->estMedecin()) {
+                $this->notifications->envoyer($consultation->patient_id, "Votre consultation est maintenant : {$statut}", 'CONSULTATION');
+            } elseif ($consultation->medecin_id !== null) {
+                $this->notifications->envoyer($consultation->medecin_id, "{$acteur->prenom} {$acteur->nom} a annulé sa consultation.", 'CONSULTATION');
             }
-
-            $consultation->update($attributs);
-            $this->notifierChangement($consultation, $acteur);
 
             return $this->detail($consultation);
         });
     }
 
-    private function notifierChangement(Consultation $consultation, User $acteur): void
+    private function refuserDatePassee($date): void
     {
-        if ($acteur->estMedecin()) {
-            // Le médecin agit : le patient est prévenu
-            $this->notifications->envoyer(
-                $consultation->patient_id,
-                "Votre consultation est maintenant : {$consultation->statut}",
-                'CONSULTATION'
-            );
-            return;
-        }
-
-        // Le patient agit (il annule) : les médecins sont prévenus
-        $this->notifications->envoyerAuxMedecins(
-            "{$acteur->prenom} {$acteur->nom} a annulé sa consultation ({$consultation->motif}).",
-            'CONSULTATION'
-        );
-    }
-
-    // Une téléconsultation a un lien de visio, une consultation présentielle n'en a pas
-    private function majLienVisio(Consultation $consultation): void
-    {
-        $lien = $consultation->type === 'Téléconsultation' ? self::LIEN_VISIO . $consultation->id : null;
-
-        if ($consultation->lien_visio !== $lien) {
-            $consultation->update(['lien_visio' => $lien]);
+        if (Carbon::parse($date)->lte(now())) {
+            $this->refuser('date_heure', 'La date de la consultation est passée. Choisissez une date future.');
         }
     }
 
-    // La clé étrangère medecin_id pointe vers la table medecins : la fiche doit exister
-    private function assurerFicheMedecin(User $medecin): void
+    private function refuser(string $champ, string $message): never
     {
-        Medecin::firstOrCreate(['user_id' => $medecin->id], ['specialite' => 'Généraliste']);
+        throw ValidationException::withMessages([$champ => [$message]]);
     }
 }

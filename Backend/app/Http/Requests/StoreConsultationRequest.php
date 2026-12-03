@@ -21,8 +21,15 @@ class StoreConsultationRequest extends FormRequest
         ];
 
         if ($this->user()->estMedecin()) {
-            $regles['patient_id'] = 'required|integer|exists:patients,user_id';
+            $regles['patient_id'] = [
+                'required', 'integer',
+                Rule::exists('patients', 'user_id')->where('medecin_id', $this->user()->id),
+            ];
             $regles['date_heure'] = 'required|date|after:now';
+            $regles['lien_visio'] = [
+                Rule::requiredIf($this->input('type') === 'Téléconsultation'),
+                'nullable', 'string', 'max:255',
+            ];
         }
 
         return $regles;

@@ -15,10 +15,11 @@ class UpdateConsultationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'date_heure' => 'nullable|date',
             'type' => ['required', Rule::in(['Présentielle', 'Téléconsultation'])],
             'motif' => 'required|string|max:255',
-            'compte_rendu' => 'nullable|string|max:5000',
+            'date_heure' => 'nullable|date',
+            'lien_visio' => 'nullable|string|max:255',
+            'compte_rendu' => 'nullable|string',
         ];
     }
 }
