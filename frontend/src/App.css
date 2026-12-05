@@ -85,3 +85,14 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primaire); 
   .grille { grid-template-columns: 1fr; }
   .tableau { display: block; overflow-x: auto; }
 }
+/* Tableau de bord administrateur : patients par médecin */
+.statistiques h3 { margin: 24px 0 12px; }
+.statistiques .carte-header h3 { margin: 0; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.success-message { background: #e6f4ea; color: #1e6b34; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
+
+/* Aides et avertissements */
+.aide { color: #64748b; font-size: 0.85em; margin-top: 4px; }
+p.aide { margin: 0 0 12px; }
+.warning-message { background: #fff4d6; color: #7a5600; padding: 12px; border-radius: 6px; margin-bottom: 14px; border-left: 4px solid #e3a008; }

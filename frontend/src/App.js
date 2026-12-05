@@ -18,9 +18,11 @@ import ConsultationList from './components/ConsultationList';
 import ConsultationForm from './components/ConsultationForm';
 import ConsultationEdit from './components/ConsultationEdit';
 import NotificationList from './components/NotificationList';
-import UtilisateurList from './components/UtilisateurList';
-import UtilisateurForm from './components/UtilisateurForm';
-import UtilisateurEdit from './components/UtilisateurEdit';
+import MedecinList from './components/MedecinList';
+import MedecinForm from './components/MedecinForm';
+import MedecinEdit from './components/MedecinEdit';
+import TransfertPatients from './components/TransfertPatients';
+import MonCompte from './components/MonCompte';
 
 // Route accessible seulement si connecté (et avec le bon rôle)
 function Protegee({ roles, children }) {
@@ -61,11 +63,14 @@ function App() {
             {route('consultations/ajouter', [P, M], <ConsultationForm />)}
             {route('consultations/modifier/:id', [M], <ConsultationEdit />)}
 
-            {route('notifications', [P, M, A], <NotificationList />)}
+            {route('notifications', [P, M], <NotificationList />)}
 
-            {route('utilisateurs', [A], <UtilisateurList />)}
-            {route('utilisateurs/ajouter', [A], <UtilisateurForm />)}
-            {route('utilisateurs/modifier/:id', [A], <UtilisateurEdit />)}
+            {route('medecins', [A], <MedecinList />)}
+            {route('medecins/ajouter', [A], <MedecinForm />)}
+            {route('medecins/modifier/:id', [A], <MedecinEdit />)}
+            {route('transferts', [A], <TransfertPatients />)}
+            {route('compte', [M], <MonCompte />)}
+          
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

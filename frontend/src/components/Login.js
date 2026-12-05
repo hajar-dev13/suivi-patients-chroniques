@@ -24,7 +24,7 @@ function Login() {
   return (
     <div className="login-page">
       <header className="app-header">
-        <h1>Suivi des Patients</h1>
+        <h1>Suivi des Patients Chroniques</h1>
         <p>Mesures, traitements et consultations au même endroit</p>
       </header>
       <form className="formulaire login" onSubmit={handleSubmit}>

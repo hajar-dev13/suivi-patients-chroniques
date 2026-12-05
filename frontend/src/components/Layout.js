@@ -1,3 +1,4 @@
+
 // src/components/Layout.js
 import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -6,11 +7,28 @@ import { ROLES } from '../constants';
 import api from '../api';
 
 const MENUS = {
-  PATIENT: [['/', 'Tableau de bord'], ['/mesures', 'Mes mesures'], ['/traitements', 'Mes traitements'],
-    ['/consultations', 'Consultations'], ['/notifications', 'Notifications']],
-  MEDECIN: [['/', 'Tableau de bord'], ['/patients', 'Patients'], ['/traitements', 'Traitements'],
-    ['/consultations', 'Consultations'], ['/notifications', 'Notifications']],
-  ADMIN: [['/', 'Statistiques'], ['/utilisateurs', 'Utilisateurs et rôles'], ['/notifications', 'Notifications']]
+  PATIENT: [
+    ['/', 'Tableau de bord'],
+    ['/mesures', 'Mes mesures'],
+    ['/traitements', 'Mes traitements'],
+    ['/consultations', 'Consultations'],
+    ['/notifications', 'Notifications']
+  ],
+
+   MEDECIN: [
+    ['/', 'Tableau de bord'],
+    ['/patients', 'Patients'],
+    ['/traitements', 'Traitements'],
+    ['/consultations', 'Consultations'],
+    ['/notifications', 'Notifications'],
+    ['/compte', 'Mon compte']
+  ],
+
+  ADMIN: [
+    ['/', 'Statistiques'],
+    ['/medecins', 'Médecins'],
+    ['/transferts', 'Transferts']
+  ]
 };
 
 function Layout() {
@@ -19,14 +37,20 @@ function Layout() {
   const location = useLocation();
   const [nonLues, setNonLues] = useState(0);
 
-  // Nombre de notifications non lues (mis à jour à chaque changement de page)
-  useEffect(() => {
+  // Nombre de notifications non lues
+    useEffect(() => {
     const charger = () => api.get('/notifications')
       .then(res => setNonLues(res.data.filter(n => !n.lue).length))
       .catch(() => {});
+
     charger();
+    const minuterie = setInterval(charger, 30000);
     window.addEventListener('notifications-maj', charger);
-    return () => window.removeEventListener('notifications-maj', charger);
+
+    return () => {
+      clearInterval(minuterie);
+      window.removeEventListener('notifications-maj', charger);
+    };
   }, [location.pathname]);
 
   const deconnexion = () => logout().then(() => navigate('/login'));
@@ -34,18 +58,28 @@ function Layout() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Suivi des Patients</h1>
+
         <p>{user.prenom} {user.nom} — {ROLES[user.role]}</p>
-        <button className="btn btn-secondary" onClick={deconnexion}>Se déconnecter</button>
+        <button className="btn btn-secondary" onClick={deconnexion}>
+          Se déconnecter
+        </button>
       </header>
+
       <nav className="menu">
         {MENUS[user.role].map(([chemin, libelle]) => (
-          <NavLink key={chemin} to={chemin} end={chemin === '/'} className={({ isActive }) => `onglet ${isActive ? 'actif' : ''}`}>
+          <NavLink
+            key={chemin}
+            to={chemin}
+            end={chemin === '/'}
+            className={({ isActive }) => `onglet ${isActive ? 'actif' : ''}`}
+          >
             {libelle}
-            {chemin === '/notifications' && nonLues > 0 && <span className="pastille">{nonLues}</span>}
+            {chemin === '/notifications' && nonLues > 0 &&
+              <span className="pastille">{nonLues}</span>}
           </NavLink>
         ))}
       </nav>
+
       <main className="app-container">
         <Outlet />
       </main>
