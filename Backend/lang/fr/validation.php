@@ -48,6 +48,7 @@ return [
 
     // Noms lisibles des champs
     'attributes' => [
+        'medecin_id' => 'médecin',
         'nom' => 'nom',
         'prenom' => 'prénom',
         'email' => 'e-mail',
