@@ -17,7 +17,6 @@ class StoreMedecinRequest extends FormRequest
             'nom' => 'required|string|max:255',
             'prenom' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:6',
             'specialite' => 'required|string|max:255',
             'num_ordre' => 'nullable|string|max:50',
         ];

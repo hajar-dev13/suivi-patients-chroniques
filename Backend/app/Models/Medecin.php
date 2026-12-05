@@ -18,6 +18,12 @@ class Medecin extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    // Les patients suivis par ce médecin
+    public function patients(): HasMany
+    {
+        return $this->hasMany(Patient::class, 'medecin_id', 'user_id');
+    }
+
     public function traitements(): HasMany
     {
         return $this->hasMany(Traitement::class, 'medecin_id', 'user_id');

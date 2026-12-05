@@ -21,12 +21,15 @@ class MedecinController extends Controller
         return MedecinResource::collection($this->medecins->lister());
     }
 
-    // POST /api/medecins
+    // POST /api/medecins : crée le médecin et lui envoie ses identifiants
     public function store(StoreMedecinRequest $request)
     {
-        $medecin = $this->medecins->creer($request->validated());
+        $resultat = $this->medecins->creer($request->validated());
 
-        return MedecinResource::make($medecin)->response()->setStatusCode(201);
+        return response()->json(
+            MedecinResource::make($resultat['medecin'])->resolve() + ['email_envoye' => $resultat['email_envoye']],
+            201
+        );
     }
 
     // GET /api/medecins/{medecin}
@@ -47,5 +50,18 @@ class MedecinController extends Controller
         $this->medecins->supprimer($medecin);
 
         return response()->noContent();
+    }
+
+    // POST /api/medecins/{medecin}/identifiants : nouveau mot de passe envoyé par e-mail
+    public function renvoyerIdentifiants(Medecin $medecin)
+    {
+        $envoye = $this->medecins->renvoyerIdentifiants($medecin);
+
+        return response()->json([
+            'email_envoye' => $envoye,
+            'message' => $envoye
+                ? "Les nouveaux identifiants ont été envoyés à {$medecin->user->email}."
+                : "L'e-mail n'a pas pu être envoyé : le mot de passe n'a pas été modifié.",
+        ], $envoye ? 200 : 502);
     }
 }
