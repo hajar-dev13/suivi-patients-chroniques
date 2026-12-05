@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api, { getErreur } from '../api';
 
-// Convertit la date reçue au format du champ datetime-local
 const versChamp = d => {
   if (!d) return '';
   if (!d.endsWith('Z')) return d.replace(' ', 'T').slice(0, 16);
@@ -30,13 +29,12 @@ function ConsultationEdit() {
 
   const change = e => setForm({ ...form, [e.target.name]: e.target.value });
   const demande = statut === 'Demandée';
-  const tele = form.type === 'Téléconsultation';
 
   const submit = async e => {
     e.preventDefault();
     setErreur('');
     try {
-      await api.put(`/consultations/${id}`, { ...form, date_heure: form.date_heure || null, lien_visio: form.lien_visio || null });
+      await api.put(`/consultations/${id}`, { ...form, date_heure: form.date_heure || null });
       if (demande) await api.post(`/consultations/${id}/confirmer`);
       navigate('/consultations');
     } catch (err) {
@@ -60,7 +58,12 @@ function ConsultationEdit() {
           <option value="Téléconsultation">Téléconsultation</option>
         </select>
       </div>
-    
+      {form.type === 'Téléconsultation' && (
+        <div className="form-group">
+          <label>Lien du meet :</label>
+          <input type="text" name="lien_visio" value={form.lien_visio} onChange={change} maxLength="255" required={demande} />
+        </div>
+      )}
       <div className="form-group">
         <label>Motif :</label>
         <input name="motif" value={form.motif} onChange={change} required />
