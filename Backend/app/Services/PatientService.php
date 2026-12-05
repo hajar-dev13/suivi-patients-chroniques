@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Medecin;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -11,14 +12,14 @@ use Illuminate\Support\Facades\DB;
 class PatientService
 {
     /**
-     * Rechercher + filtrer par sexe + paginer.
+     * Les patients d'UN médecin : recherche + filtre par sexe + pagination.
      */
-    
-    public function rechercher(?string $terme, ?string $sexe, int $parPage = 4): LengthAwarePaginator
+    public function rechercher(User $medecin, ?string $terme, ?string $sexe, int $parPage = 4): LengthAwarePaginator
     {
         $parPage = min(max($parPage, 1), 100);
 
         return Patient::with(['user', 'mesures'])
+            ->where('medecin_id', $medecin->id)
             ->whereHas('user', fn ($u) => $u->where('role', 'PATIENT'))
             ->when($terme, function ($query, $terme) {
                 $like = '%' . $terme . '%';
@@ -36,12 +37,14 @@ class PatientService
     }
 
     /**
-     * Un patient = un utilisateur (rôle PATIENT) + une fiche patient.
+     * Un patient = un utilisateur (rôle PATIENT) + une fiche patient rattachée au médecin qui l'ajoute.
      * La transaction garantit que les deux sont créés, ou aucun.
      */
-    public function creer(array $donnees): Patient
+    public function creer(User $medecin, array $donnees): Patient
     {
-        return DB::transaction(function () use ($donnees) {
+        return DB::transaction(function () use ($medecin, $donnees) {
+            Medecin::firstOrCreate(['user_id' => $medecin->id], ['specialite' => 'Généraliste']);
+
             $user = User::create([
                 'nom' => $donnees['nom'],
                 'prenom' => $donnees['prenom'],
@@ -52,6 +55,7 @@ class PatientService
 
             $patient = Patient::create([
                 'user_id' => $user->id,
+                'medecin_id' => $medecin->id,
                 'date_naissance' => $donnees['date_naissance'],
                 'sexe' => $donnees['sexe'],
                 'telephone' => $donnees['telephone'] ?? null,

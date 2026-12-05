@@ -9,31 +9,31 @@ use App\Http\Resources\PatientResource;
 use App\Models\Patient;
 use App\Services\PatientService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class PatientController extends Controller
 {
-    // Laravel fournit automatiquement le service (injection de dépendance)
     public function __construct(private PatientService $patients)
     {
     }
 
-    // GET /api/patients?search=&sexe=&page=&per_page=
+    // GET /api/patients?search=&sexe=&page=&per_page=   (seulement MES patients)
     public function index(Request $request)
     {
         $liste = $this->patients->rechercher(
+            $request->user(),
             $request->query('search'),
             $request->query('sexe'),
             $request->integer('per_page', 4)
         );
 
-        // On garde le format de pagination de Laravel (data, current_page, last_page, total)
         return $liste->through(fn (Patient $p) => PatientResource::make($p)->resolve());
     }
 
-    // POST /api/patients
+    // POST /api/patients   (le patient est rattaché au médecin connecté)
     public function store(StorePatientRequest $request)
     {
-        $patient = $this->patients->creer($request->validated());
+        $patient = $this->patients->creer($request->user(), $request->validated());
 
         return PatientResource::make($patient)->response()->setStatusCode(201);
     }
@@ -41,6 +41,8 @@ class PatientController extends Controller
     // GET /api/patients/{patient}
     public function show(Patient $patient)
     {
+        Gate::authorize('view', $patient);
+
         return PatientResource::make($this->patients->detail($patient));
     }
 
@@ -53,6 +55,8 @@ class PatientController extends Controller
     // DELETE /api/patients/{patient}
     public function destroy(Patient $patient)
     {
+        Gate::authorize('delete', $patient);
+
         $this->patients->supprimer($patient);
 
         return response()->noContent();

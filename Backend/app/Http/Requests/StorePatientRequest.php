@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Patient;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,7 @@ class StorePatientRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // les droits par rôle seront ajoutés à l'étape authentification
+        return $this->user()->can('create', Patient::class);
     }
 
     public function rules(): array

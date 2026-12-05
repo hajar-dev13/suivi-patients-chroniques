@@ -9,12 +9,12 @@ class UpdatePatientRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('update', $this->route('patient'));
     }
 
     public function rules(): array
     {
-        $patient = $this->route('patient'); // le patient trouvé grâce à l'URL
+        $patient = $this->route('patient');
 
         return [
             'nom' => 'required|string|max:255',

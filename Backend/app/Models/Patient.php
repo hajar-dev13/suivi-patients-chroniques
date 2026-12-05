@@ -12,7 +12,7 @@ class Patient extends Model
     protected $primaryKey = 'user_id';
     public $incrementing = false;
 
-    protected $fillable = ['user_id', 'date_naissance', 'sexe', 'telephone', 'adresse'];
+    protected $fillable = ['user_id', 'medecin_id', 'date_naissance', 'sexe', 'telephone', 'adresse'];
 
     protected $casts = [
         'date_naissance' => 'date:Y-m-d',
@@ -23,6 +23,12 @@ class Patient extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    // Le médecin qui suit ce patient
+    public function medecin(): BelongsTo
+    {
+        return $this->belongsTo(Medecin::class, 'medecin_id', 'user_id');
     }
 
     public function mesures(): HasMany
@@ -40,7 +46,7 @@ class Patient extends Model
         return $this->hasMany(Consultation::class, 'patient_id', 'user_id');
     }
 
-    // Âge calculé à partir de la date de naissance (comme getAge() du front)
+    // Âge calculé à partir de la date de naissance
     protected function age(): Attribute
     {
         return Attribute::get(fn () => $this->date_naissance ? $this->date_naissance->age : null);
