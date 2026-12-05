@@ -9,7 +9,10 @@ class ExportRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->estMedecin() || $this->user()->estAdmin();
+        $user = $this->user();
+
+        return $user->estMedecin()
+            || ($user->estAdmin() && $this->route('type') === 'statistiques');
     }
 
     public function rules(): array

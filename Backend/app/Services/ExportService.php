@@ -22,8 +22,8 @@ class ExportService
     public function exporter(string $type, string $format, User $auteur): Response
     {
         $tableau = match ($type) {
-            'patients' => $this->patients(),
-            'mesures' => $this->mesures(),
+            'patients' => $this->patients($auteur),
+            'mesures' => $this->mesures($auteur),
             'statistiques' => $this->statistiques($auteur),
         };
 
@@ -48,9 +48,11 @@ class ExportService
         ])->setPaper('a4', $t['orientation'])->download("{$type}.pdf");
     }
 
-    private function patients(): array
+    // Les patients du médecin connecté
+    private function patients(User $medecin): array
     {
         $lignes = Patient::with('user')
+            ->where('medecin_id', $medecin->id)
             ->whereHas('user', fn ($q) => $q->where('role', 'PATIENT'))
             ->orderBy('user_id')
             ->get()
@@ -61,16 +63,18 @@ class ExportService
             ->all();
 
         return [
-            'titre' => 'Patients',
+            'titre' => 'Mes patients',
             'entetes' => ['ID', 'Nom', 'Prénom', 'Email', 'Sexe', 'Âge', 'Téléphone', 'Adresse'],
             'lignes' => $lignes,
             'orientation' => 'landscape',
         ];
     }
 
-    private function mesures(): array
+    // Les mesures des patients du médecin connecté
+    private function mesures(User $medecin): array
     {
         $lignes = Mesure::with('patient.user')
+            ->whereHas('patient', fn ($p) => $p->where('medecin_id', $medecin->id))
             ->orderByDesc('date_mesure')
             ->get()
             ->map(fn (Mesure $m) => [
@@ -95,7 +99,16 @@ class ExportService
     private function statistiques(User $auteur): array
     {
         $lignes = [];
+
         foreach ($this->dashboard->statistiques($auteur) as $cle => $valeur) {
+            if ($cle === 'par_medecin') {
+                // Administrateur : une ligne par médecin avec son nombre de patients
+                foreach ($valeur as $m) {
+                    $lignes[] = ["Dr {$m['prenom']} {$m['nom']} ({$m['specialite']}) — patients", $m['nb_patients']];
+                }
+                continue;
+            }
+
             $lignes[] = [DashboardService::LIBELLES[$cle] ?? $cle, $valeur];
         }
 
