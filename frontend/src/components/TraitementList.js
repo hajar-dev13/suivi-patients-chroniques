@@ -11,7 +11,6 @@ function TraitementList() {
   const [traitements, setTraitements] = useState([]);
   const [version, setVersion] = useState(0);
   const [erreur, setErreur] = useState('');
-  const [info, setInfo] = useState('');
 
   useEffect(() => {
     api.get('/traitements').then(res => setTraitements(res.data)).catch(e => setErreur(getErreur(e)));
@@ -23,18 +22,11 @@ function TraitementList() {
     if (!window.confirm('Supprimer ce traitement et ses rappels ?')) return;
     api.delete(`/traitements/${id}`).then(recharger).catch(e => setErreur(getErreur(e)));
   };
-  // Un rappel déclenche une notification pour le patient
-  const testerRappel = idRappel => {
-    api.post(`/rappels/${idRappel}/declencher`)
-      .then(() => { setInfo('Rappel envoyé : une notification a été créée.'); window.dispatchEvent(new Event('notifications-maj')); })
-      .catch(e => setErreur(getErreur(e)));
-  };
 
   return (
     <div className="liste">
       <h2>{estMedecin ? 'Traitements prescrits' : 'Mes traitements'} ({traitements.length})</h2>
       {erreur && <div className="error-message">{erreur}</div>}
-      {info && <div className="info-message">{info}</div>}
       {estMedecin && <Link className="btn btn-primary" to="/traitements/ajouter">Prescrire un traitement</Link>}
 
       {traitements.length === 0 ? (
@@ -58,14 +50,13 @@ function TraitementList() {
                   </div>
                 ))}
               </div>
-              <div className="carte-actions">
-                {(t.rappels || []).filter(r => r.actif).map(r => (
-                  <button key={r.id} className="btn btn-warning" onClick={() => testerRappel(r.id)}>Tester le rappel</button>
-                ))}
-                {estMedecin && t.statut === 'En cours' && <button className="btn btn-success" onClick={() => terminer(t.id)}>Terminer</button>}
-                {estMedecin && <Link className="btn btn-secondary" to={`/traitements/modifier/${t.id}`}>Modifier</Link>}
-                {estMedecin && <button className="btn btn-danger" onClick={() => supprimer(t.id)}>Supprimer</button>}
-              </div>
+              {estMedecin && (
+                <div className="carte-actions">
+                  {t.statut === 'En cours' && <button className="btn btn-success" onClick={() => terminer(t.id)}>Terminer</button>}
+                  <Link className="btn btn-secondary" to={`/traitements/modifier/${t.id}`}>Modifier</Link>
+                  <button className="btn btn-danger" onClick={() => supprimer(t.id)}>Supprimer</button>
+                </div>
+              )}
             </div>
           ))}
         </div>

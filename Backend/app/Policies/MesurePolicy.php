@@ -7,10 +7,10 @@ use App\Models\User;
 
 class MesurePolicy
 {
-    // Le médecin voit toutes les mesures ; le patient seulement les siennes
+    // Le médecin voit les mesures de SES patients ; le patient seulement les siennes
     public function view(User $user, Mesure $mesure): bool
     {
-        return $user->estMedecin() || $this->estProprietaire($user, $mesure);
+        return $this->estMedecinDuPatient($user, $mesure) || $this->estProprietaire($user, $mesure);
     }
 
     // Seul un patient saisit des mesures
@@ -33,5 +33,12 @@ class MesurePolicy
     private function estProprietaire(User $user, Mesure $mesure): bool
     {
         return $user->estPatient() && (int) $mesure->patient_id === (int) $user->id;
+    }
+
+    private function estMedecinDuPatient(User $user, Mesure $mesure): bool
+    {
+        $mesure->loadMissing('patient');
+
+        return $user->estMedecin() && (int) $mesure->patient->medecin_id === (int) $user->id;
     }
 }

@@ -22,10 +22,11 @@ function TraitementForm() {
   const navigate = useNavigate();
   const [patients, setPatients] = useState([]);
   const [erreur, setErreur] = useState('');
+  const [heures, setHeures] = useState(['08:00']);
   const [form, setForm] = useState({
     patient_id: '', medicament: '', posologie: '',
     date_debut: new Date().toISOString().slice(0, 10), date_fin: '',
-    frequence_rappel: 'Quotidien', heure_rappel: '08:00'
+    frequence_rappel: 'Quotidien'
   });
 
   useEffect(() => {
@@ -35,11 +36,13 @@ function TraitementForm() {
   }, []);
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
+  const changerHeure = (i, valeur) => setHeures(heures.map((h, j) => (j === i ? valeur : h)));
 
   const handleSubmit = e => {
     e.preventDefault();
-    // Laravel crée aussi le rappel (frequence_rappel / heure_rappel) et notifie le patient
-    api.post('/traitements', form).then(() => navigate('/traitements')).catch(err => setErreur(getErreur(err)));
+    api.post('/traitements', { ...form, heures_rappel: heures })
+      .then(() => navigate('/traitements'))
+      .catch(err => setErreur(getErreur(err)));
   };
 
   return (
@@ -53,14 +56,25 @@ function TraitementForm() {
         </select>
       </div>
       <TraitementFields form={form} onChange={handleChange} />
-      <div className="form-row">
-        <div className="form-group">
-          <label>Fréquence du rappel :</label>
-          <select name="frequence_rappel" value={form.frequence_rappel} onChange={handleChange}>
-            <option>Quotidien</option><option>Hebdomadaire</option><option>Unique</option>
-          </select>
-        </div>
-        <div className="form-group"><label>Heure du rappel :</label><input name="heure_rappel" type="time" value={form.heure_rappel} onChange={handleChange} /></div>
+      <div className="form-group">
+        <label>Fréquence du rappel :</label>
+        <select name="frequence_rappel" value={form.frequence_rappel} onChange={handleChange}>
+          <option>Quotidien</option><option>Hebdomadaire</option><option>Unique</option>
+        </select>
+      </div>
+      <div className="form-group">
+        <label>Heures du rappel :</label>
+        {heures.map((h, i) => (
+          <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <input type="time" value={h} onChange={e => changerHeure(i, e.target.value)} required />
+            {heures.length > 1 && (
+              <button type="button" className="btn btn-danger" onClick={() => setHeures(heures.filter((_, j) => j !== i))}>Retirer</button>
+            )}
+          </div>
+        ))}
+        {heures.length < 6 && (
+          <button type="button" className="btn btn-secondary" onClick={() => setHeures([...heures, '20:00'])}>Ajouter une heure</button>
+        )}
       </div>
       <div className="form-actions">
         <button type="submit" className="btn btn-primary">Prescrire</button>

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Mesure;
+use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
@@ -14,16 +15,21 @@ class MesureService
     }
 
     /**
-     * Patient : ses propres mesures. Médecin : celles du patient demandé.
+     * Patient : ses propres mesures. Médecin : celles d'un de SES patients.
      */
     public function lister(User $user, ?int $patientId, ?string $type): Collection
     {
         if ($user->estPatient()) {
             $patientId = $user->id; // un patient ne voit jamais celles des autres
-        } elseif ($patientId === null) {
-            throw ValidationException::withMessages([
-                'patient_id' => ['Le patient est obligatoire.'],
-            ]);
+        } else {
+            if ($patientId === null) {
+                throw ValidationException::withMessages([
+                    'patient_id' => ['Le patient est obligatoire.'],
+                ]);
+            }
+
+            $estSonPatient = Patient::where('user_id', $patientId)->where('medecin_id', $user->id)->exists();
+            abort_unless($estSonPatient, 403, "Ce patient ne fait pas partie de vos patients.");
         }
 
         return Mesure::where('patient_id', $patientId)
@@ -70,7 +76,7 @@ class MesureService
 
     /**
      * Règle métier (<<extend>> « Alerter le médecin ») :
-     * une mesure anormale crée une notification d'alerte pour les médecins.
+     * une mesure anormale crée une alerte pour le médecin DU PATIENT, et pour lui seul.
      */
     private function alerterSiAnormale(Mesure $mesure): void
     {
@@ -78,10 +84,15 @@ class MesureService
             return;
         }
 
-        $patient = $mesure->loadMissing('patient.user')->patient->user;
+        $patient = $mesure->loadMissing('patient.user')->patient;
 
-        $this->notifications->envoyerAuxMedecins(
-            "Anomalie : {$patient->prenom} {$patient->nom} — {$mesure->type_mesure} = {$mesure->valeur} {$mesure->unite}",
+        if ($patient->medecin_id === null) {
+            return;
+        }
+
+        $this->notifications->envoyer(
+            $patient->medecin_id,
+            "Anomalie : {$patient->user->prenom} {$patient->user->nom} — {$mesure->type_mesure} = {$mesure->valeur} {$mesure->unite}",
             'ALERTE'
         );
     }
